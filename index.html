@@ -744,18 +744,41 @@ BUILDERS['match3'] = function(root) {
   function randomType() { return Math.floor(Math.random() * TYPES); }
 
   function fillBoard() {
-    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) board[r][c] = randomType();
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      var v;
+      do {
+        v = randomType();
+      } while (
+        (c >= 2 && board[r][c-1] === v && board[r][c-2] === v) ||
+        (r >= 2 && board[r-1][c] === v && board[r-2][c] === v)
+      );
+      board[r][c] = v;
+    }
+  }
+
+  function swapCreatesMatch(r1, c1, r2, c2) {
+    var t = board[r1][c1]; board[r1][c1] = board[r2][c2]; board[r2][c2] = t;
+    var found = false;
+    // check the two swapped cells for a run of 3
+    [[r1,c1],[r2,c2]].forEach(function(p) {
+      var r = p[0], c = p[1], v = board[r][c];
+      var run = 1;
+      for (var k = c - 1; k >= 0 && board[r][k] === v; k--) run++;
+      for (var k = c + 1; k < N && board[r][k] === v; k++) run++;
+      if (run >= 3) found = true;
+      run = 1;
+      for (var k = r - 1; k >= 0 && board[k][c] === v; k--) run++;
+      for (var k = r + 1; k < N && board[k][c] === v; k++) run++;
+      if (run >= 3) found = true;
+    });
+    t = board[r1][c1]; board[r1][c1] = board[r2][c2]; board[r2][c2] = t;
+    return found;
   }
 
   function hasMove() {
-    for (var r = 0; r < N; r++) {
-      for (var c = 0; c < N; c++) {
-        var v = board[r][c];
-        if (c < N - 1 && board[r][c + 1] === v) return true;
-        if (r < N - 1 && board[r + 1][c] === v) return true;
-        if (c > 0 && board[r][c - 1] === v) return true;
-        if (r > 0 && board[r - 1][c] === v) return true;
-      }
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      if (c < N - 1 && swapCreatesMatch(r, c, r, c + 1)) return true;
+      if (r < N - 1 && swapCreatesMatch(r, c, r + 1, c)) return true;
     }
     return false;
   }
@@ -1061,8 +1084,9 @@ BUILDERS['dino'] = function(root) {
     if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); jump(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); duck(true); }
   };
+  var keyUpHandler = function(e) { if (e.key === 'ArrowDown') duck(false); };
   document.addEventListener('keydown', keyHandler);
-  document.addEventListener('keyup', function(e) { if (e.key === 'ArrowDown') duck(false); });
+  document.addEventListener('keyup', keyUpHandler);
 
   cvs.addEventListener('mousedown', jump, { passive: true });
   cvs.addEventListener('touchstart', function(e) { e.preventDefault(); jump(); }, { passive: false });
@@ -1073,6 +1097,7 @@ BUILDERS['dino'] = function(root) {
 
   Hub.cleanup = function() {
     document.removeEventListener('keydown', keyHandler);
+    document.removeEventListener('keyup', keyUpHandler);
     cancelAnimationFrame(D.raf);
   };
   init();
